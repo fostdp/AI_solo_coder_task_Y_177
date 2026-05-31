@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>风力发电机齿轮箱磨损模拟系统</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚙️ 风力发电机齿轮箱磨损模拟系统</h1>
+            <div class="status-bar">
+                <span id="status-indicator" class="status-indicator stopped">● 已停止</span>
+                <span id="sim-time">模拟时间: 0.00s</span>
+                <span id="condition-id">工况ID: -</span>
+                <span id="regime-display" class="regime-badge">润滑状态: -</span>
+                <span id="lambda-display">λ: -</span>
+                <span id="alert-badge" class="alert-badge hidden">⚠️ 0</span>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="left-panel">
+                <div class="control-panel">
+                    <h2>工况参数</h2>
+                    <div class="control-group">
+                        <label for="rotation-speed">转速 (rpm)</label>
+                        <input type="range" id="rotation-speed" min="100" max="3000" value="1500" step="50">
+                        <span id="rotation-speed-value">1500</span>
+                    </div>
+                    <div class="control-group">
+                        <label for="torque">扭矩 (N·m)</label>
+                        <input type="range" id="torque" min="100" max="10000" value="2000" step="100">
+                        <span id="torque-value">2000</span>
+                    </div>
+                    <div class="control-group">
+                        <label for="oil-viscosity">润滑油粘度 (Pa·s)</label>
+                        <input type="range" id="oil-viscosity" min="0.01" max="0.5" value="0.08" step="0.01">
+                        <span id="oil-viscosity-value">0.08</span>
+                    </div>
+                    <div class="control-group">
+                        <label for="rms-roughness">表面粗糙度 (μm)</label>
+                        <input type="range" id="rms-roughness" min="0.1" max="3.0" value="0.8" step="0.1">
+                        <span id="rms-roughness-value">0.8</span>
+                    </div>
+
+                    <div class="button-group">
+                        <button id="start-btn" class="btn btn-primary">▶ 启动模拟</button>
+                        <button id="stop-btn" class="btn btn-danger">■ 停止</button>
+                        <button id="reset-btn" class="btn btn-secondary">↺ 重置</button>
+                        <button id="save-btn" class="btn btn-info">💾 保存快照</button>
+                    </div>
+                    <div class="button-group">
+                        <button id="batch-btn" class="btn btn-warning">⚡ 批量模拟</button>
+                        <button id="export-btn" class="btn btn-success">📊 导出CSV</button>
+                    </div>
+                </div>
+
+                <div class="results-panel">
+                    <h2>实时监测数据</h2>
+                    <div class="metric-grid">
+                        <div class="metric-card">
+                            <div class="metric-label">传动效率</div>
+                            <div class="metric-value" id="efficiency-value">98.0%</div>
+                            <div class="metric-bar">
+                                <div class="metric-bar-fill efficiency" id="efficiency-bar"></div>
+                            </div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">最大磨损深度</div>
+                            <div class="metric-value" id="max-wear-value">0.00 μm</div>
+                            <div class="metric-bar">
+                                <div class="metric-bar-fill wear" id="wear-bar"></div>
+                            </div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">平均油膜压力</div>
+                            <div class="metric-value" id="avg-pressure-value">0.00 MPa</div>
+                            <div class="metric-bar">
+                                <div class="metric-bar-fill pressure" id="pressure-bar"></div>
+                            </div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">平均油膜厚度</div>
+                            <div class="metric-value" id="avg-film-value">0.00 μm</div>
+                            <div class="metric-bar">
+                                <div class="metric-bar-fill film" id="film-bar"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="oil-condition-panel">
+                    <h2>润滑油状态</h2>
+                    <div class="oil-status">
+                        <div class="oil-health-bar">
+                            <div class="oil-health-fill" id="oil-health-fill"></div>
+                        </div>
+                        <div class="oil-stats">
+                            <div class="oil-stat-item">
+                                <span class="oil-stat-label">健康度:</span>
+                                <span class="oil-stat-value" id="oil-health-score">100%</span>
+                            </div>
+                            <div class="oil-stat-item">
+                                <span class="oil-stat-label">运行时长:</span>
+                                <span class="oil-stat-value" id="oil-operating-hours">0h</span>
+                            </div>
+                            <div class="oil-stat-item">
+                                <span class="oil-stat-label">粘度降解:</span>
+                                <span class="oil-stat-value" id="oil-degradation">0%</span>
+                            </div>
+                            <div class="oil-stat-item">
+                                <span class="oil-stat-label">状态:</span>
+                                <span class="oil-stat-value" id="oil-status-text">良好</span>
+                            </div>
+                        </div>
+                        <div class="oil-change-alert" id="oil-change-alert">
+                            <span class="alert-icon">🔔</span>
+                            <span class="alert-text" id="oil-alert-text">按计划换油</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="life-prediction-panel">
+                    <h2>剩余寿命预测</h2>
+                    <div class="prediction-container">
+                        <div class="prediction-value" id="life-hours-value">-</div>
+                        <div class="prediction-label">预计剩余寿命 (小时)</div>
+                        <div class="prediction-details">
+                            <span>置信度: <strong id="confidence-value">-</strong></span>
+                            <span>磨损进度: <strong id="wear-progress">0%</strong></span>
+                        </div>
+                        <div class="prediction-status" id="prediction-status">
+                            <span class="status-indicator-life" id="life-status-badge">数据收集中</span>
+                        </div>
+                        <div class="prediction-recommendations" id="prediction-recommendations">
+                            <p class="recommendation-title">维护建议:</p>
+                            <ul id="recommendation-list">
+                                <li>保持正常监测</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wear-profile-panel">
+                    <h2>磨损轮廓分析</h2>
+                    <div class="profile-grid">
+                        <div class="profile-item">
+                            <span class="profile-label">平均磨损率:</span>
+                            <span class="profile-value" id="wear-rate-value">0.00 μm/s</span>
+                        </div>
+                        <div class="profile-item">
+                            <span class="profile-label">平均磨损深度:</span>
+                            <span class="profile-value" id="avg-wear-value">0.00 μm</span>
+                        </div>
+                        <div class="profile-item">
+                            <span class="profile-label">磨损标准差:</span>
+                            <span class="profile-value" id="std-dev-value">0.00</span>
+                        </div>
+                        <div class="profile-item">
+                            <span class="profile-label">偏度 (Skewness):</span>
+                            <span class="profile-value" id="skewness-value">0.00</span>
+                        </div>
+                        <div class="profile-item">
+                            <span class="profile-label">峰度 (Kurtosis):</span>
+                            <span class="profile-value" id="kurtosis-value">0.00</span>
+                        </div>
+                        <div class="profile-item">
+                            <span class="profile-label">累积循环数:</span>
+                            <span class="profile-value" id="cycles-value">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="regime-distribution-panel">
+                    <h2>润滑区域分布</h2>
+                    <div class="regime-bars">
+                        <div class="regime-bar-row">
+                            <span class="regime-name">全膜润滑</span>
+                            <div class="regime-bar-bg">
+                                <div class="regime-bar" id="bar-full_film" style="background: #4caf50;"></div>
+                            </div>
+                            <span class="regime-count" id="count-full_film">0</span>
+                        </div>
+                        <div class="regime-bar-row">
+                            <span class="regime-name">混合润滑</span>
+                            <div class="regime-bar-bg">
+                                <div class="regime-bar" id="bar-mixed" style="background: #ffeb3b;"></div>
+                            </div>
+                            <span class="regime-count" id="count-mixed">0</span>
+                        </div>
+                        <div class="regime-bar-row">
+                            <span class="regime-name">边界润滑</span>
+                            <div class="regime-bar-bg">
+                                <div class="regime-bar" id="bar-boundary" style="background: #ff9800;"></div>
+                            </div>
+                            <span class="regime-count" id="count-boundary">0</span>
+                        </div>
+                        <div class="regime-bar-row">
+                            <span class="regime-name">干摩擦</span>
+                            <div class="regime-bar-bg">
+                                <div class="regime-bar" id="bar-dry" style="background: #f44336;"></div>
+                            </div>
+                            <span class="regime-count" id="count-dry">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="canvas-container">
+                    <div class="canvas-header">
+                        <h2>齿轮啮合与润滑可视化</h2>
+                        <div class="view-toggles">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="show-pressure" checked>
+                                <span>油膜压力</span>
+                            </label>
+                            <label class="toggle-label">
+                                <input type="checkbox" id="show-wear" checked>
+                                <span>磨损分布</span>
+                            </label>
+                            <label class="toggle-label">
+                                <input type="checkbox" id="show-oil" checked>
+                                <span>油膜流动</span>
+                            </label>
+                            <label class="toggle-label">
+                                <input type="checkbox" id="show-regime" checked>
+                                <span>润滑区域标记</span>
+                            </label>
+                        </div>
+                    </div>
+                    <canvas id="gear-canvas" width="700" height="500"></canvas>
+                    <canvas id="oil-canvas" width="700" height="150"></canvas>
+                </div>
+
+                <div class="heatmap-container">
+                    <div class="canvas-header">
+                        <h2>齿面磨损热力图</h2>
+                        <div class="heatmap-legend">
+                            <span>磨损深度:</span>
+                            <div class="heatmap-gradient"></div>
+                            <span id="heatmap-max-label">0 μm</span>
+                        </div>
+                    </div>
+                    <canvas id="heatmap-canvas" width="700" height="120"></canvas>
+                    <div class="heatmap-stats">
+                        <div class="heatmap-stat">
+                            <span class="stat-label">最大:</span>
+                            <span class="stat-value" id="heatmap-max">0.00 μm</span>
+                        </div>
+                        <div class="heatmap-stat">
+                            <span class="stat-label">最小:</span>
+                            <span class="stat-value" id="heatmap-min">0.00 μm</span>
+                        </div>
+                        <div class="heatmap-stat">
+                            <span class="stat-label">平均:</span>
+                            <span class="stat-value" id="heatmap-avg">0.00 μm</span>
+                        </div>
+                        <div class="heatmap-stat">
+                            <span class="stat-label">变异系数:</span>
+                            <span class="stat-value" id="heatmap-cv">0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="efficiency-chart-container">
+                    <div class="canvas-header">
+                        <h2>效率与磨损趋势曲线</h2>
+                        <div class="chart-legends">
+                            <span class="chart-legend efficiency"><span class="legend-dot"></span>效率</span>
+                            <span class="chart-legend wear"><span class="legend-dot"></span>磨损率</span>
+                            <span class="chart-legend lambda"><span class="legend-dot"></span>膜厚比λ</span>
+                        </div>
+                    </div>
+                    <canvas id="efficiency-canvas" width="700" height="200"></canvas>
+                </div>
+
+                <div class="distribution-container">
+                    <div class="canvas-header">
+                        <h2>齿面压力与磨损分布</h2>
+                    </div>
+                    <canvas id="distribution-canvas" width="700" height="150"></canvas>
+                </div>
+
+                <div class="anomaly-panel" id="anomaly-panel">
+                    <div class="canvas-header">
+                        <h2>⚠️ 异常检测</h2>
+                        <span class="anomaly-status" id="anomaly-status">正常</span>
+                    </div>
+                    <div class="anomaly-list" id="anomaly-list">
+                        <div class="no-anomalies">系统运行正常，未检测到异常</div>
+                    </div>
+                </div>
+
+                <div class="batch-progress-panel hidden" id="batch-panel">
+                    <div class="canvas-header">
+                        <h2>⚡ 批量模拟进度</h2>
+                        <span class="batch-progress-text" id="batch-progress-text">0%</span>
+                    </div>
+                    <div class="batch-progress-bar">
+                        <div class="batch-progress-fill" id="batch-progress-fill"></div>
+                    </div>
+                    <div class="batch-stats">
+                        <span>步数: <strong id="batch-steps">0</strong></span>
+                        <span>时间: <strong id="batch-time">0.00s</strong></span>
+                        <span>磨损: <strong id="batch-wear">0.00 μm</strong></span>
+                    </div>
+                </div>
+
+                <div class="legend-container">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(90deg, #1a237e, #2196f3, #4caf50, #ffeb3b, #f44336)"></div>
+                        <span>油膜压力: 低 → 高 (MPa)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(90deg, #e3f2fd, #90caf9, #1565c0)"></div>
+                        <span>油膜厚度: 薄 → 厚 (μm)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(90deg, #fce4ec, #f48fb1, #c2185b)"></div>
+                        <span>磨损深度: 浅 → 深 (μm)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-swatches">
+                            <span class="swatch" style="background:#4caf50"></span>全膜
+                            <span class="swatch" style="background:#ffeb3b"></span>混合
+                            <span class="swatch" style="background:#ff9800"></span>边界
+                            <span class="swatch" style="background:#f44336"></span>干摩擦
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/gear.js"></script>
+    <script src="js/lubrication.js"></script>
+    <script src="js/heatmap.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
